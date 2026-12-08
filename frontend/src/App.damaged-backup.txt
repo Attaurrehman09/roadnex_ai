@@ -1,0 +1,564 @@
+import { useState } from "react";
+import {
+import { useMemo, useState } from "react";
+import {
+  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight,
+  BarChart3, Bell, BrainCircuit, CheckCircle2, ChevronDown,
+  Globe2, Layers3, MapPin, Menu, Navigation, Search,
+  Settings, ShieldCheck, Wrench, X, ClipboardList,
+  Filter, Eye, Check, Clock, RefreshCw
+} from "lucide-react";
+import LiveRoadMap from "./components/LiveRoadMap";
+
+type Report = {
+  id: string;
+  road: string;
+  city: string;
+  risk: "Critical" | "High" | "Medium";
+  score: number;
+  status: string;
+  color: string;
+};
+
+const initialReports: Report[] = [
+  { id: "RD-1042", road: "University Road", city: "Hyderabad, Pakistan", risk: "Critical", score: 94, status: "Urgent repair", color: "red" },
+  { id: "RD-1038", road: "Autobahn Road", city: "Hyderabad, Pakistan", risk: "High", score: 82, status: "Under review", color: "orange" },
+  { id: "RD-1029", road: "Indus Highway", city: "Hyderabad, Pakistan", risk: "High", score: 76, status: "Pending review", color: "orange" },
+  { id: "RD-1016", road: "Market Road", city: "Hyderabad, Pakistan", risk: "Medium", score: 58, status: "Scheduled", color: "yellow" },
+];
+
+const navItems = [
+  { label: "Overview", icon: BarChart3 },
+  { label: "Global road map", icon: Globe2 },
+  { label: "Risk intelligence", icon: BrainCircuit },
+  { label: "Maintenance", icon: Wrench },
+  { label: "Analytics", icon: Activity },
+  { label: "Reports & inspections", icon: ClipboardList },
+  { label: "Settings", icon: Settings },
+];
+
+function App() {
+  const [activeNav, setActiveNav] = useState("Overview");
+  const [reports, setReports] = useState(initialReports);
+  const [search, setSearch] = useState("");
+  const [riskFilter, setRiskFilter] = useState("All");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [showMarkers, setShowMarkers] = useState(true);
+  const [showRisk, setShowRisk] = useState(true);
+  const [showRoads, setShowRoads] = useState(true);
+  const [selectedReport, setSelectedReport] = useState<Report | null>(null);
+  const [compactMode, setCompactMode] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+
+  const filteredReports = useMemo(() => reports.filter((item) => {
+    const matchesSearch = `${item.road} ${item.city} ${item.id}`.toLowerCase().includes(search.toLowerCase());
+    const matchesRisk = riskFilter === "All" || item.risk === riskFilter;
+    return matchesSearch && matchesRisk;
+  }), [reports, search, riskFilter]);
+
+  const navigate = (page: string) => {
+    setActiveNav(page);
+    setMobileMenu(false);
+    setNotificationsOpen(false);
+    setLayersOpen(false);
+    setSelectedReport(null);
+  };
+
+  const updateStatus = (id: string, status: string) => {
+    setReports((previous) => previous.map((item) =>
+      item.id === id ? { ...item, status } : item
+    ));
+    setSelectedReport(null);
+  };
+
+  const highRiskCount = reports.filter((r) => r.risk === "Critical" || r.risk === "High").length;
+  const completedCount = reports.filter((r) => r.status === "Repair completed").length;
+
+  const renderTable = (maintenance = false) => (
+    <div className="panel priority-panel">
+      <div className="panel-heading priority-heading">
+        <div>
+          <h2>{maintenance ? "Maintenance work queue" : "Road inspection reports"}</h2>
+          <p>Manage the illustrative Hyderabad pilot records</p>
+        </div>
+        <div className="table-actions">
+          <div className="search-box">
+            <Search size={15} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search reports..." />
+          </div>
+          <select value={riskFilter} onChange={(e) => setRiskFilter(e.target.value)} className="map-filter">
+            <option value="All">All risks</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+          </select>
+        </div>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>REPORT ID</th><th>ROAD / LOCATION</th><th>RISK</th>
+              <th>SCORE</th><th>STATUS</th><th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredReports.map((item) => (
+              <tr key={item.id}>
+                <td className="report-id">{item.id}</td>
+                <td><strong>{item.road}</strong><small className="table-subtitle">{item.city}</small></td>
+                <td><span className={`risk-pill ${item.color}`}>{item.risk}</span></td>
+                <td><div className="score-cell"><strong>{item.score}</strong><span className="score-track"><i style={{ width: `${item.score}%` }} /></span></div></td>
+                <td><span className="status-text"><span className={`status-dot ${item.color}`} />{item.status}</span></td>
+                <td><button className="secondary-button compact-button" onClick={() => setSelectedReport(item)}><Eye size={14} /> Details</button></td>
+              </tr>
+            ))}
+            {filteredReports.length === 0 && <tr><td colSpan={6} className="empty-state">No matching reports found.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="table-footer">
+        <span>Showing {filteredReports.length} of {reports.length} sample reports</span>
+        <span>Demonstration data · Not verified inspections</span>
+      </div>
+    </div>
+  );
+
+  const renderOverview = () => (
+    <>
+      <section className="stat-grid">
+        {[
+          { label: "Road reports", value: reports.length, icon: Layers3, color: "blue" },
+          { label: "High-risk reports", value: highRiskCount, icon: AlertTriangle, color: "red" },
+          { label: "Repairs completed", value: completedCount, icon: CheckCircle2, color: "green" },
+          { label: "Maintenance efficiency", value: "87.4%", icon: Activity, color: "purple" },
+        ].map((stat) => (
+          <article className="stat-card" key={stat.label}>
+            <div className="stat-top"><span>{stat.label}</span><div className={`stat-icon ${stat.color}`}><stat.icon size={18} /></div></div>
+            <div className="stat-value">{stat.value}</div>
+            <div className="stat-foot"><span>Live prototype calculation</span></div>
+          </article>
+        ))}
+      </section>
+
+      <div className="demo-notice"><AlertTriangle size={15} /><span><strong>Prototype dashboard:</strong> All four inspection records and the efficiency figure are illustrative demonstration data.</span></div>
+
+      <section className="dashboard-grid">
+        <article className="panel map-panel">
+          <div className="panel-heading">
+            <div><h2>Road network intelligence</h2><p>Interactive road map · Pilot demonstration area</p></div>
+            <button className="map-filter" onClick={() => setLayersOpen(!layersOpen)}><Layers3 size={15} /> Layers <ChevronDown size={14} /></button>
+          </div>
+          {layersOpen && (
+            <div className="ai-insight">
+              <strong>Map display controls</strong>
+              <p><label><input type="checkbox" checked={showMarkers} onChange={(e) => setShowMarkers(e.target.checked)} /> Inspection markers</label></p>
+              <p><label><input type="checkbox" checked={showRisk} onChange={(e) => setShowRisk(e.target.checked)} /> Risk information</label></p>
+              <p><label><input type="checkbox" checked={showRoads} onChange={(e) => setShowRoads(e.target.checked)} /> Road network (base map)</label></p>
+              <small>These controls are preferences for the map display. Layer rendering integration is a subsequent step.</small>
+            </div>
+          )}
+          <div className="map-location"><span className="location-pulse" /><MapPin size={14} /> Hyderabad, Sindh, Pakistan <span className="pilot-tag">PILOT AREA</span></div>
+          <div className="map-frame"><LiveRoadMap /></div>
+          <div className="map-legend">
+            <span><i className="legend-dot critical" /> Critical risk</span>
+            <span><i className="legend-dot high" /> High risk</span>
+            <span><i className="legend-dot medium" /> Medium risk</span>
+            <span className="map-data-note">Sample markers only</span>
+          </div>
+        </article>
+
+        <article className="panel intelligence-panel">
+          <div className="panel-heading"><div><h2>AI risk intelligence</h2><p>Decision support overview</p></div><div className="ai-status"><span className="live-dot" /> DEMO</div></div>
+          <div className="ai-feature"><div className="ai-feature-icon"><BrainCircuit size={23} /></div><div><strong>RoadTwin Decision Engine</strong><p>Risk assessment and maintenance planning concept</p></div></div>
+          <div className="risk-summary">
+            <div className="risk-summary-head"><span>Illustrative risk distribution</span><span className="risk-total">{reports.length} reports</span></div>
+            <div className="risk-bar"><span className="risk-red" /><span className="risk-orange" /><span className="risk-yellow" /></div>
+            <div className="risk-breakdown">
+              {(["Critical", "High", "Medium"] as const).map((risk) => (
+                <div key={risk}><i className={`legend-dot ${risk === "Critical" ? "critical" : risk === "High" ? "high" : "medium"}`} /><strong>{reports.filter((r) => r.risk === risk).length}</strong><small>{risk}</small></div>
+              ))}
+            </div>
+          </div>
+          <div className="ai-insight"><div className="insight-title"><ShieldCheck size={16} /> PRIORITISATION INSIGHT</div><p>{reports.find((r) => r.risk === "Critical")?.road ?? "No critical report"} is currently the highest-priority sample report.</p><span>Illustrative decision · Human review required</span></div>
+          <button className="full-width-button" onClick={() => navigate("Risk intelligence")}>Explore risk intelligence <ArrowUpRight size={16} /></button>
+        </article>
+      </section>
+      {renderTable()}
+    </>
+  );
+
+  const renderPage = () => {
+    if (activeNav === "Overview") return renderOverview();
+
+    if (activeNav === "Global road map") return (
+      <section className="panel map-panel">
+        <div className="panel-heading"><div><h2>Global road map</h2><p>Geographic road intelligence · Current pilot data: Hyderabad only</p></div><span className="pilot-tag">PILOT AREA</span></div>
+        <div className="map-location"><MapPin size={14} /> Hyderabad, Sindh, Pakistan <span className="map-data-note">No verified global inspection feeds connected</span></div>
+        <div className="map-frame" style={{ height: 520 }}><LiveRoadMap /></div>
+        <div className="demo-notice"><AlertTriangle size={15} /> The base map is geographic reference data. The displayed inspection markers are synthetic demonstration records.</div>
+        {renderTable()}
+      </section>
+    );
+
+    if (activeNav === "Risk intelligence") return (
+      <>
+        <section className="stat-grid">
+          <article className="stat-card"><div className="stat-top"><span>Critical reports</span><AlertTriangle /></div><div className="stat-value">{reports.filter(r => r.risk === "Critical").length}</div></article>
+          <article className="stat-card"><div className="stat-top"><span>High-risk reports</span><AlertTriangle /></div><div className="stat-value">{highRiskCount}</div></article>
+          <article className="stat-card"><div className="stat-top"><span>Average risk score</span><Activity /></div><div className="stat-value">{Math.round(reports.reduce((sum, r) => sum + r.score, 0) / reports.length || 0)}</div></article>
+          <article className="stat-card"><div className="stat-top"><span>Human review</span><ShieldCheck /></div><div className="stat-value">{reports.length}</div></article>
+        </section>
+        <article className="panel intelligence-panel">
+          <h2>RoadTwin Decision Intelligence</h2>
+          <p>Risk scores are illustrative. A production risk model should consider defect severity, traffic exposure, road importance, vulnerable road users and verified inspection evidence.</p>
+          <div className="ai-insight"><strong>Current highest priority</strong><p>{[...reports].sort((a,b) => b.score-a.score)[0]?.road} · Score {Math.max(...reports.map(r => r.score))}/100</p><small>Human validation is required before maintenance decisions.</small></div>
+        </article>
+        {renderTable()}
+      </>
+    );
+
+    if (activeNav === "Maintenance") return (
+      <>
+        <div className="demo-notice"><Wrench size={15} /> Demonstration work queue. Status changes are stored in this browser session only; no authority work-order system is connected.</div>
+        {renderTable(true)}
+        <article className="panel priority-panel">
+          <h2>Maintenance workflow</h2>
+          <p>Select Details on a report to change its demonstration status.</p>
+          <p>Suggested workflow: Pending review → Under review → Scheduled → Repair completed.</p>
+        </article>
+      </>
+    );
+
+    if (activeNav === "Analytics") return (
+      <>
+        <section className="stat-grid">
+          <article className="stat-card"><div className="stat-top">Total sample reports</div><div className="stat-value">{reports.length}</div></article>
+          <article className="stat-card"><div className="stat-top">Critical share</div><div className="stat-value">{reports.length ? Math.round(reports.filter(r => r.risk === "Critical").length / reports.length * 100) : 0}%</div></article>
+          <article className="stat-card"><div className="stat-top">Average risk score</div><div className="stat-value">{Math.round(reports.reduce((sum,r) => sum+r.score,0) / (reports.length || 1))}</div></article>
+          <article className="stat-card"><div className="stat-top">Completed repairs</div><div className="stat-value">{completedCount}</div></article>
+        </section>
+        <article className="panel priority-panel">
+          <h2>Risk distribution</h2>
+          {(["Critical", "High", "Medium"] as const).map((risk) => {
+            const count = reports.filter(r => r.risk === risk).length;
+            return <div key={risk} style={{ margin: "20px 0" }}><div style={{ display: "flex", justifyContent: "space-between" }}><strong>{risk}</strong><span>{count} reports</span></div><div className="score-track" style={{ display: "block", width: "100%", marginTop: 8 }}><i style={{ display: "block", width: `${reports.length ? count / reports.length * 100 : 0}%` }} /></div></div>;
+          })}
+          <small>Calculated from four illustrative Hyderabad records, not global statistics.</small>
+        </article>
+        {renderTable()}
+      </>
+    );
+
+    if (activeNav === "Reports & inspections") return (
+      <>
+        <div className="demo-notice"><ClipboardList size={15} /> Inspection register · Four sample records · No verified public reporting feed connected.</div>
+        {renderTable()}
+      </>
+    );
+
+    return (
+      <article className="panel priority-panel">
+        <h2>Platform settings</h2>
+        <p>Manage local prototype preferences.</p>
+        <div style={{ padding: 18 }}>
+          <label><input type="checkbox" checked={notificationsEnabled} onChange={(e) => setNotificationsEnabled(e.target.checked)} /> Enable notification panel</label>
+          <p />
+          <label><input type="checkbox" checked={compactMode} onChange={(e) => setCompactMode(e.target.checked)} /> Compact display preference</label>
+          <p><small>Preferences currently apply to this page session only. Account-level settings are not connected.</small></p>
+          <button className="secondary-button" onClick={() => { setCompactMode(false); setNotificationsEnabled(true); setRiskFilter("All"); setSearch(""); }}><RefreshCw size={15} /> Reset preferences</button>
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
+        <div className="brand">
+          <div className="brand-mark"><Navigation size={22} /></div>
+          <div><div className="brand-name">ROADNEX<span> AI</span></div><div className="brand-caption">ROAD INTELLIGENCE PLATFORM</div></div>
+          <button className="mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={19} /></button>
+        </div>
+        <div className="workspace-label">WORKSPACE</div>
+        <div className="workspace-card"><div className="workspace-icon"><Globe2 size={17} /></div><div><strong>Global Operations</strong><small>Worldwide platform</small></div><ChevronDown size={15} /></div>
+        <div className="nav-label">MAIN MENU</div>
+        <nav className="nav-list">
+          {navItems.map(({ label, icon: Icon }) => (
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => navigate(label)}>
+              <Icon size={18} /><span>{label}</span>
+              {label === "Risk intelligence" && <span className="nav-dot" />}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="sidebar-status"><span className="live-dot" /> Platform prototype active</div>
+          <div className="profile"><div className="avatar">RN</div><div><strong>ROADNEX Team</strong><small>Project workspace</small></div><ChevronDown size={15} /></div>
+        </div>
+      </aside>
+
+      {mobileMenu && <button className="mobile-backdrop" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
+
+      <main className="main-content">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Open menu"><Menu size={21} /></button>
+            <div className="breadcrumb">Workspace <span>/</span> <strong>{activeNav}</strong></div>
+          </div>
+          <div className="topbar-actions">
+            <div className="system-status"><span className="live-dot" /> SYSTEM ONLINE</div>
+            {notificationsEnabled && <button className="icon-button" onClick={() => setNotificationsOpen(!notificationsOpen)} aria-label="Notifications"><Bell size={19} /><i /></button>}
+            {notificationsOpen && <div className="notification-popover"><strong>Notifications</strong><p>{reports.filter(r => r.risk === "Critical").length} critical sample report requires attention.</p><small>Demonstration notification · Not a live alert</small></div>}
+            <div className="top-avatar">RN</div>
+          </div>
+        </header>
+
+        <div className="page-content" style={compactMode ? { gap: 12 } : undefined}>
+          <section className="page-heading">
+            <div>
+              <div className="eyebrow"><span className="eyebrow-line" /> GLOBAL INFRASTRUCTURE INTELLIGENCE</div>
+              <h1>Road Intelligence <span>{activeNav === "Overview" ? "Overview" : activeNav}</span></h1>
+              <p className="page-subtitle">Monitor infrastructure risk, prioritise interventions and plan smarter maintenance.</p>
+            </div>
+            <div className="heading-actions">
+              <button className="secondary-button" onClick={() => navigate("Global road map")}><Globe2 size={16} /> Global coverage</button>
+              <button className="primary-button" onClick={() => navigate("Global road map")}><MapPin size={16} /> Explore map</button>
+            </div>
+          </section>
+
+          {renderPage()}
+
+          {selectedReport && (
+            <div className="notification-popover" style={{ position: "fixed", zIndex: 1000, top: "25%", left: "50%", transform: "translateX(-50%)", width: "min(420px, 90vw)", padding: 24 }}>
+              <button className="icon-button" style={{ float: "right" }} onClick={() => setSelectedRe  Activity,
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  BarChart3,
+  Bell,
+  BrainCircuit,
+  CheckCircle2,
+  ChevronDown,
+  Globe2,
+  Layers3,
+  MapPin,
+  Menu,
+  Navigation,
+  Search,
+  Settings,
+  ShieldCheck,
+  Wrench,
+  X,
+} from "lucide-react";
+import LiveRoadMap from "./components/LiveRoadMap";
+
+const priorities = [
+  { id: "RD-1042", road: "University Road", city: "Hyderabad, Pakistan", risk: "Critical", score: 94, status: "Urgent repair", color: "red" },
+  { id: "RD-1038", road: "Autobahn Road", city: "Hyderabad, Pakistan", risk: "High", score: 82, status: "Under review", color: "orange" },
+  { id: "RD-1029", road: "Indus Highway", city: "Hyderabad, Pakistan", risk: "High", score: 76, status: "Pending review", color: "orange" },
+  { id: "RD-1016", road: "Market Road", city: "Hyderabad, Pakistan", risk: "Medium", score: 58, status: "Scheduled", color: "yellow" },
+];
+
+function App() {
+  const [activeNav, setActiveNav] = useState("Overview");
+  const [search, setSearch] = useState("");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  const navItems = [
+    { label: "Overview", icon: BarChart3 },
+    { label: "Global road map", icon: Globe2 },
+    { label: "Risk intelligence", icon: BrainCircuit },
+    { label: "Maintenance", icon: Wrench },
+    { label: "Analytics", icon: Activity },
+  ];
+
+  const filteredPriorities = priorities.filter((item) =>
+    `${item.road} ${item.city} ${item.id}`.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
+        <div className="brand">
+          <div className="brand-mark"><Navigation size={22} /></div>
+          <div>
+            <div className="brand-name">ROADNEX<span> AI</span></div>
+            <div className="brand-caption">ROAD INTELLIGENCE PLATFORM</div>
+          </div>
+          <button className="mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={19} /></button>
+        </div>
+
+        <div className="workspace-label">WORKSPACE</div>
+        <div className="workspace-card">
+          <div className="workspace-icon"><Globe2 size={17} /></div>
+          <div><strong>Global Operations</strong><small>Worldwide platform</small></div>
+          <ChevronDown size={15} className="muted-icon" />
+        </div>
+
+        <div className="nav-label">MAIN MENU</div>
+        <nav className="nav-list">
+          {navItems.map(({ label, icon: Icon }) => (
+            <button
+              key={label}
+              className={`nav-item ${activeNav === label ? "active" : ""}`}
+              onClick={() => { setActiveNav(label); setMobileMenu(false); }}
+            >
+              <Icon size={18} />
+              <span>{label}</span>
+              {label === "Risk intelligence" && <span className="nav-dot" />}
+            </button>
+          ))}
+        </nav>
+
+        <div className="nav-label tools-label">MANAGEMENT</div>
+        <button className="nav-item" onClick={() => setActiveNav("Reports")}><Layers3 size={18} /><span>Reports & inspections</span></button>
+        <button className="nav-item" onClick={() => setActiveNav("Settings")}><Settings size={18} /><span>Settings</span></button>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-status"><span className="live-dot" /> Platform prototype active</div>
+          <div className="profile">
+            <div className="avatar">RN</div>
+            <div><strong>ROADNEX Team</strong><small>Project workspace</small></div>
+            <ChevronDown size={15} className="muted-icon" />
+          </div>
+        </div>
+      </aside>
+
+      {mobileMenu && <button className="mobile-backdrop" onClick={() => setMobileMenu(false)} aria-label="Close navigation" />}
+
+      <main className="main-content">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Open menu"><Menu size={21} /></button>
+            <div className="breadcrumb">Workspace <span>/</span> <strong>{activeNav}</strong></div>
+          </div>
+          <div className="topbar-actions">
+            <div className="system-status"><span className="live-dot" /> SYSTEM ONLINE</div>
+            <button className="icon-button" onClick={() => setNotificationsOpen(!notificationsOpen)} aria-label="Notifications"><Bell size={19} /><i /></button>
+            {notificationsOpen && <div className="notification-popover"><strong>Notifications</strong><p>No new notifications.</p><small>Prototype notification centre</small></div>}
+            <div className="top-avatar">RN</div>
+          </div>
+        </header>
+
+        <div className="page-content">
+          <section className="page-heading">
+            <div>
+              <div className="eyebrow"><span className="eyebrow-line" /> GLOBAL INFRASTRUCTURE INTELLIGENCE</div>
+              <h1>Road Intelligence <span>Overview</span></h1>
+              <p className="page-subtitle">Monitor infrastructure risk, prioritise interventions and plan smarter maintenance.</p>
+            </div>
+            <div className="heading-actions">
+              <button className="secondary-button"><Globe2 size={16} /> Global coverage</button>
+              <button className="primary-button"><MapPin size={16} /> Explore map</button>
+            </div>
+          </section>
+
+          <section className="stat-grid">
+            <article className="stat-card">
+              <div className="stat-top"><span>Road reports</span><div className="stat-icon blue"><Layers3 size={18} /></div></div>
+              <div className="stat-value">1,284</div>
+              <div className="stat-foot"><span className="trend-up"><ArrowUpRight size={14} /> 12.8%</span><span>vs previous period</span></div>
+            </article>
+            <article className="stat-card">
+              <div className="stat-top"><span>High-risk reports</span><div className="stat-icon red"><AlertTriangle size={18} /></div></div>
+              <div className="stat-value">186</div>
+              <div className="stat-foot"><span className="trend-down"><ArrowDownRight size={14} /> 4.2%</span><span>vs previous period</span></div>
+            </article>
+            <article className="stat-card">
+              <div className="stat-top"><span>Repairs completed</span><div className="stat-icon green"><CheckCircle2 size={18} /></div></div>
+              <div className="stat-value">742</div>
+              <div className="stat-foot"><span className="trend-up"><ArrowUpRight size={14} /> 8.6%</span><span>vs previous period</span></div>
+            </article>
+            <article className="stat-card">
+              <div className="stat-top"><span>Maintenance efficiency</span><div className="stat-icon purple"><Activity size={18} /></div></div>
+              <div className="stat-value">87.4<span className="value-unit">%</span></div>
+              <div className="stat-foot"><span className="trend-up"><ArrowUpRight size={14} /> 5.1%</span><span>vs previous period</span></div>
+            </article>
+          </section>
+          <div className="demo-notice"><AlertTriangle size={15} /><span><strong>Prototype dashboard:</strong> KPI figures and inspection records are illustrative sample data, not verified global statistics.</span></div>
+
+          <section className="dashboard-grid">
+            <article className="panel map-panel">
+              <div className="panel-heading">
+                <div><h2>Road network intelligence</h2><p>Interactive road map · Pilot demonstration area</p></div>
+                <button className="map-filter"><Layers3 size={15} /> Layers <ChevronDown size={14} /></button>
+              </div>
+              <div className="map-location"><span className="location-pulse" /><MapPin size={14} /> Hyderabad, Sindh, Pakistan <span className="pilot-tag">PILOT AREA</span></div>
+              <div className="map-frame"><LiveRoadMap /></div>
+              <div className="map-legend">
+                <span><i className="legend-dot critical" /> Critical risk</span>
+                <span><i className="legend-dot high" /> High risk</span>
+                <span><i className="legend-dot medium" /> Medium risk</span>
+                <span className="map-data-note">Sample markers only</span>
+              </div>
+            </article>
+
+            <article className="panel intelligence-panel">
+              <div className="panel-heading">
+                <div><h2>AI risk intelligence</h2><p>Decision support overview</p></div>
+                <div className="ai-status"><span className="live-dot" /> DEMO</div>
+              </div>
+              <div className="ai-feature">
+                <div className="ai-feature-icon"><BrainCircuit size={23} /></div>
+                <div><strong>RoadTwin Decision Engine</strong><p>Risk assessment and maintenance planning concept</p></div>
+              </div>
+              <div className="risk-summary">
+                <div className="risk-summary-head"><span>Illustrative risk distribution</span><span className="risk-total">4 reports</span></div>
+                <div className="risk-bar"><span className="risk-red" /><span className="risk-orange" /><span className="risk-yellow" /></div>
+                <div className="risk-breakdown">
+                  <div><i className="legend-dot critical" /><strong>1</strong><small>Critical</small></div>
+                  <div><i className="legend-dot high" /><strong>2</strong><small>High</small></div>
+                  <div><i className="legend-dot medium" /><strong>1</strong><small>Medium</small></div>
+                </div>
+              </div>
+              <div className="ai-insight">
+                <div className="insight-title"><ShieldCheck size={16} /> PRIORITISATION INSIGHT</div>
+                <p>University Road is the highest-scoring sample report. A real deployment would combine defect severity, exposure, road importance and verified local data.</p>
+                <span>Illustrative decision · Human review required</span>
+              </div>
+              <button className="full-width-button" onClick={() => setActiveNav("Risk intelligence")}>Explore risk intelligence <ArrowUpRight size={16} /></button>
+            </article>
+          </section>
+
+          <section className="panel priority-panel">
+            <div className="panel-heading priority-heading">
+              <div><h2>Priority maintenance queue</h2><p>Sample road reports ranked by illustrative risk score</p></div>
+              <div className="table-actions">
+                <div className="search-box"><Search size={15} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search road reports..." /></div>
+                <button className="secondary-button compact-button">View all <ArrowUpRight size={14} /></button>
+              </div>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>REPORT ID</th><th>ROAD / LOCATION</th><th>RISK LEVEL</th><th>RISK SCORE</th><th>RECOMMENDED STATUS</th></tr></thead>
+                <tbody>
+                  {filteredPriorities.map((item) => (
+                    <tr key={item.id}>
+                      <td className="report-id">{item.id}</td>
+                      <td><strong>{item.road}</strong><small className="table-subtitle">{item.city}</small></td>
+                      <td><span className={`risk-pill ${item.color}`}>{item.risk}</span></td>
+                      <td><div className="score-cell"><strong>{item.score}</strong><span className="score-track"><i style={{ width: `${item.score}%` }} /></span></div></td>
+                      <td><span className="status-text"><span className={`status-dot ${item.color}`} />{item.status}</span></td>
+                    </tr>
+                  ))}
+                  {filteredPriorities.length === 0 && <tr><td colSpan={5} className="empty-state">No matching sample reports.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <div className="table-footer"><span>Showing {filteredPriorities.length} of 4 illustrative reports</span><span>Risk scores are demonstration values</span></div>
+          </section>
+
+          <footer className="footer">
+            <span>ROADNEX AI <span className="footer-separator">·</span> Global road infrastructure intelligence</span>
+            <span><span className="live-dot" /> Prototype environment <span className="footer-separator">·</span> Data status: demonstration</span>
+          </footer>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default App;
