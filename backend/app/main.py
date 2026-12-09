@@ -11,6 +11,8 @@ from uuid import uuid4
 from io import BytesIO
 import sqlite3
 import turso_serverless
+import cloudinary
+import cloudinary.uploader
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -268,12 +270,34 @@ async def create_inspection(
         raise HTTPException(400, "Only JPEG, PNG and WEBP images are supported.")
 
     inspection_id = f"RNX-{uuid4().hex[:12].upper()}"
-    filename = inspection_id + ALLOWED_FORMATS[image_format]
-    destination = UPLOAD_DIR / filename
-    destination.write_bytes(data)
+
+    cloud_name = os.getenv("CLOUDINARY_CLOUD_NAME", "").strip()
+    api_key = os.getenv("CLOUDINARY_API_KEY", "").strip()
+    api_secret = os.getenv("CLOUDINARY_API_SECRET", "").strip()
+
+    if not all((cloud_name, api_key, api_secret)):
+        raise HTTPException(503, "Image storage is not configured.")
+
+    cloudinary.config(
+        cloud_name=cloud_name,
+        api_key=api_key,
+        api_secret=api_secret,
+        secure=True,
+    )
+
+    try:
+        upload_result = cloudinary.uploader.upload(
+            BytesIO(data),
+            folder="roadnex/inspections",
+            public_id=inspection_id,
+            resource_type="image",
+            overwrite=False,
+        )
+        image_path = upload_result["secure_url"]
+    except Exception:
+        raise HTTPException(502, "Could not store the inspection image. Please try again.")
 
     created_at = datetime.now(timezone.utc).isoformat()
-    image_path = f"/uploads/{filename}"
 
     try:
         with get_connection() as connection:
@@ -304,7 +328,13 @@ async def create_inspection(
             ))
             connection.commit()
     except Exception:
-        destination.unlink(missing_ok=True)
+        try:
+            cloudinary.uploader.destroy(
+                f"roadnex/inspections/{inspection_id}",
+                resource_type="image",
+            )
+        except Exception:
+            pass
         raise
 
     return {
