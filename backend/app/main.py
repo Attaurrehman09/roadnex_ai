@@ -10,6 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 from io import BytesIO
 import sqlite3
+import turso_serverless
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,6 +47,17 @@ app.add_middleware(
 
 
 def get_connection():
+    database_url = os.getenv("TURSO_DATABASE_URL", "").strip()
+    auth_token = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+
+    if database_url and auth_token:
+        connection = turso_serverless.connect(
+            database_url,
+            auth_token=auth_token
+        )
+        connection.row_factory = turso_serverless.Row
+        return connection
+
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
     return connection
